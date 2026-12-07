@@ -1,116 +1,119 @@
-// physics.js — the ball: movement, friction, bounces, goals.
-// One job: pure ball physics. No players, no drawing, no sound.
-import { PITCH, GOAL_Y, GOAL_H, GOAL_W, BALL_RADIUS, SPEED } from './config.js';
+// Alley Cup — ball physics: friction, wall bounces, player nudges, goals.
+import { PITCH, TUNING } from './config.js';
 
 export function createBall() {
   return {
-    x: PITCH.x + PITCH.w / 2,
-    y: PITCH.y + PITCH.h / 2,
-    z: 0,          // height above the pitch (a shot rises)
-    vz: 0,
+    x: 640,
+    y: 375,
     vx: 0,
     vy: 0,
-    spin: 0,
-    owner: null,   // player currently dribbling, or null when loose
+    owner: null, // player object currently dribbling, or null when loose
     lastTouch: null,
+    spin: 0,
   };
 }
 
 export function resetBall(ball) {
-  ball.x = PITCH.x + PITCH.w / 2;
-  ball.y = PITCH.y + PITCH.h / 2;
-  ball.z = 0; ball.vz = 0;
-  ball.vx = 0; ball.vy = 0;
+  ball.x = 640;
+  ball.y = 375;
+  ball.vx = 0;
+  ball.vy = 0;
   ball.owner = null;
   ball.lastTouch = null;
 }
 
-// Kick the ball in a direction. power 0..1 scales speed; lift adds height (a shot rises).
-export function kickBall(ball, dx, dy, power, lift = 0) {
-  const len = Math.hypot(dx, dy) || 1;
-  const speed = 260 + power * (SPEED.ballMax - 260);
-  ball.vx = (dx / len) * speed;
-  ball.vy = (dy / len) * speed;
-  ball.vz = lift;
-  ball.z = Math.max(ball.z, 2);
+export function kickBall(ball, fromX, fromY, toX, toY, power) {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const d = Math.hypot(dx, dy) || 1;
   ball.owner = null;
-  ball.spin = (Math.random() - 0.5) * 12;
+  ball.vx = (dx / d) * power;
+  ball.vy = (dy / d) * power;
+  ball.spin = (Math.random() - 0.5) * 6;
 }
 
-// Advance the ball one frame. Returns 'home' | 'away' | null when a goal is scored.
-export function stepBall(ball, dt) {
-  if (ball.owner) {
-    // Dribbling: the ball rides just ahead of its owner.
-    const o = ball.owner;
-    ball.x = o.x + o.facingX * 22;
-    ball.y = o.y + o.facingY * 22;
-    ball.z = 0; ball.vz = 0;
-    ball.vx = 0; ball.vy = 0;
-    return null;
+function clampToPitch(ball) {
+  const r = TUNING.ballRadius;
+  const inMouth =
+    ball.y > PITCH.goalTop + 2 && ball.y < PITCH.goalBottom - 2;
+  // Left / right walls: the goal mouth is open, the rest is brick.
+  if (ball.x - r < PITCH.left && !inMouth) {
+    ball.x = PITCH.left + r;
+    ball.vx = Math.abs(ball.vx) * 0.82;
+    return 'wall';
   }
-
-  const decay = Math.exp(-SPEED.ballFriction * dt);
-  ball.vx *= decay;
-  ball.vy *= decay;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-
-  // Height: gravity pulls the ball back down.
-  if (ball.z > 0 || ball.vz !== 0) {
-    ball.vz -= 620 * dt;
-    ball.z += ball.vz * dt;
-    if (ball.z <= 0) { ball.z = 0; ball.vz = 0; }
+  if (ball.x + r > PITCH.right && !inMouth) {
+    ball.x = PITCH.right - r;
+    ball.vx = -Math.abs(ball.vx) * 0.82;
+    return 'wall';
   }
-  if (Math.hypot(ball.vx, ball.vy) < 8) { ball.vx = 0; ball.vy = 0; }
-
-  const inMouth = ball.y > GOAL_Y + 4 && ball.y < GOAL_Y + GOAL_H - 4;
-  const r = BALL_RADIUS;
-
-  // Goal detection: the ball fully past the goal line inside the mouth, low enough to count.
-  if (ball.x - r <= PITCH.x && inMouth && ball.z < 70) return 'away'; // home attacks right, so the left goal is away's score
-  if (ball.x + r >= PITCH.x + PITCH.w && inMouth && ball.z < 70) return 'home';
-
-  // Left / right walls: bounce, unless inside the goal mouth (then the net catches it).
-  if (ball.x - r < PITCH.x) {
-    if (inMouth && ball.x - r > PITCH.x - GOAL_W) {
-      // Inside the net (a shot over the bar): the net damps the ball, never reverses it.
-      if (ball.vx < 0) ball.vx *= 0.25;
-    } else {
-      ball.x = PITCH.x + r;
-      ball.vx = Math.abs(ball.vx) * 0.55;
-    }
+  if (ball.y - r < PITCH.top) {
+    ball.y = PITCH.top + r;
+    ball.vy = Math.abs(ball.vy) * 0.82;
+    return 'wall';
   }
-  if (ball.x + r > PITCH.x + PITCH.w) {
-    if (inMouth && ball.x + r < PITCH.x + PITCH.w + GOAL_W) {
-      if (ball.vx > 0) ball.vx *= 0.25;
-    } else {
-      ball.x = PITCH.x + PITCH.w - r;
-      ball.vx = -Math.abs(ball.vx) * 0.55;
-    }
-  }
-
-  // Top / bottom walls: bounce.
-  if (ball.y - r < PITCH.y) { ball.y = PITCH.y + r; ball.vy = Math.abs(ball.vy) * 0.55; }
-  if (ball.y + r > PITCH.y + PITCH.h) { ball.y = PITCH.y + PITCH.h - r; ball.vy = -Math.abs(ball.vy) * 0.55; }
-
-  // Goal posts: small circles at the mouth corners bounce the ball.
-  const posts = [
-    { x: PITCH.x, y: GOAL_Y }, { x: PITCH.x, y: GOAL_Y + GOAL_H },
-    { x: PITCH.x + PITCH.w, y: GOAL_Y }, { x: PITCH.x + PITCH.w, y: GOAL_Y + GOAL_H },
-  ];
-  for (const p of posts) {
-    const dx = ball.x - p.x, dy = ball.y - p.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 0 && d < r + 5 && ball.z < 40) {
-      const nx = dx / d, ny = dy / d;
-      const dot = ball.vx * nx + ball.vy * ny;
-      if (dot < 0) {
-        ball.vx -= 2 * dot * nx; ball.vy -= 2 * dot * ny;
-        ball.vx *= 0.7; ball.vy *= 0.7;
-      }
-      ball.x = p.x + nx * (r + 5);
-      ball.y = p.y + ny * (r + 5);
-    }
+  if (ball.y + r > PITCH.bottom) {
+    ball.y = PITCH.bottom - r;
+    ball.vy = -Math.abs(ball.vy) * 0.82;
+    return 'wall';
   }
   return null;
+}
+
+// Returns 'home' | 'away' when a goal is scored, 'wall' on a bounce, else null.
+export function stepBall(ball, dt, onBounce) {
+  if (ball.owner) {
+    const o = ball.owner;
+    const a = o.face;
+    ball.x = o.x + Math.cos(a) * 24;
+    ball.y = o.y + Math.sin(a) * 24;
+    ball.vx = 0;
+    ball.vy = 0;
+    return null;
+  }
+  const damp = Math.pow(TUNING.ballFriction, dt * 60);
+  ball.vx *= damp;
+  ball.vy *= damp;
+  if (Math.hypot(ball.vx, ball.vy) < TUNING.ballStop) {
+    ball.vx = 0;
+    ball.vy = 0;
+  }
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  ball.spin += Math.hypot(ball.vx, ball.vy) * dt * 0.02;
+
+  const inMouth =
+    ball.y > PITCH.goalTop + 2 && ball.y < PITCH.goalBottom - 2;
+  if (inMouth && ball.x < PITCH.left - PITCH.goalDepth) return 'away';
+  if (inMouth && ball.x > PITCH.right + PITCH.goalDepth) return 'home';
+  const hit = clampToPitch(ball);
+  if (hit === 'wall' && onBounce) onBounce();
+  return hit;
+}
+
+// A loose ball touching a player is trapped; a carrier can be tackled.
+export function ballPlayerContact(ball, players, now, onSteal) {
+  for (const p of players) {
+    const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+    const reach = TUNING.playerRadius + TUNING.ballRadius + 4;
+    if (d > reach) continue;
+    if (!ball.owner) {
+      ball.owner = p;
+      ball.lastTouch = p;
+      p.face = Math.atan2(ball.y - p.y, ball.x - p.x);
+      return;
+    }
+    if (ball.owner.team !== p.team && now - p.tackleAt > TUNING.tackleCooldown) {
+      p.tackleAt = now;
+      if (Math.random() < TUNING.stealChance) {
+        ball.owner = p;
+        ball.lastTouch = p;
+        if (onSteal) onSteal(p);
+      }
+    }
+  }
+}
+
+export function ballSpeed(ball) {
+  return Math.hypot(ball.vx, ball.vy);
 }

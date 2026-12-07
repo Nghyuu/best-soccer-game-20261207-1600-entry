@@ -1,84 +1,62 @@
-// input.js — keyboard and mouse state for Kampung Cup Final.
-// One job: track what the player is pressing. The game loop reads this, never the DOM directly.
+// Alley Cup — input: keyboard state plus mouse clicks, nothing else.
 export function createInput(canvas) {
   const keys = new Set();
-  const state = {
-    up: false, down: false, left: false, right: false,
-    sprint: false, shootHeld: false, shootReleased: false,
-    passPressed: false, pausePressed: false, restartPressed: false,
-    enterPressed: false, mouse: { x: 0, y: 0, clicked: false, clickX: 0, clickY: 0 },
-  };
+  const pressed = new Set();
+  let click = null;
 
-  const KEYMAP = {
-    KeyW: 'up', ArrowUp: 'up',
-    KeyS: 'down', ArrowDown: 'down',
-    KeyA: 'left', ArrowLeft: 'left',
-    KeyD: 'right', ArrowRight: 'right',
-    ShiftLeft: 'sprint', ShiftRight: 'sprint',
-  };
-
-  function refresh() {
-    state.up = keys.has('KeyW') || keys.has('ArrowUp');
-    state.down = keys.has('KeyS') || keys.has('ArrowDown');
-    state.left = keys.has('KeyA') || keys.has('ArrowLeft');
-    state.right = keys.has('KeyD') || keys.has('ArrowRight');
-    state.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    state.shootHeld = keys.has('Space');
-  }
+  const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 
   window.addEventListener('keydown', (e) => {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    if (e.repeat) return;
-    keys.add(e.code);
-    if (e.code === 'KeyX') state.passPressed = true;
-    if (e.code === 'KeyP') state.pausePressed = true;
-    if (e.code === 'KeyR') state.restartPressed = true;
-    if (e.code === 'Enter') state.enterPressed = true;
-    if (e.code === 'Space') state.shootReleased = false;
-    refresh();
+    const k = keyName(e);
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
+      e.preventDefault();
+    }
+    if (!e.repeat) pressed.add(k);
+    keys.add(k);
   });
-
-  window.addEventListener('keyup', (e) => {
-    keys.delete(e.code);
-    if (e.code === 'Space') state.shootReleased = true;
-    refresh();
-  });
-
-  window.addEventListener('blur', () => { keys.clear(); refresh(); });
-
-  canvas.addEventListener('mousemove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    state.mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
-    state.mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+  window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
+  window.addEventListener('blur', () => {
+    keys.clear();
+    pressed.clear();
   });
 
   canvas.addEventListener('mousedown', (e) => {
     const r = canvas.getBoundingClientRect();
-    state.mouse.clickX = (e.clientX - r.left) * (canvas.width / r.width);
-    state.mouse.clickY = (e.clientY - r.top) * (canvas.height / r.height);
-    state.mouse.clicked = true;
+    click = {
+      x: ((e.clientX - r.left) / r.width) * 1280,
+      y: ((e.clientY - r.top) / r.height) * 720,
+    };
   });
 
-  // Edge-triggered flags are consumed once per frame by the game loop.
-  state.consume = () => {
-    const out = {
-      pass: state.passPressed,
-      pause: state.pausePressed,
-      restart: state.restartPressed,
-      enter: state.enterPressed,
-      shootReleased: state.shootReleased,
-      mouseClick: state.mouse.clicked,
-      clickX: state.mouse.clickX,
-      clickY: state.mouse.clickY,
-    };
-    state.passPressed = false;
-    state.pausePressed = false;
-    state.restartPressed = false;
-    state.enterPressed = false;
-    state.shootReleased = false;
-    state.mouse.clicked = false;
-    return out;
+  return {
+    down(...names) {
+      return names.some((n) => keys.has(n));
+    },
+    // True once for the frame the key went down; callers consume it.
+    wasPressed(name) {
+      return pressed.has(name);
+    },
+    moveVector() {
+      let x = 0;
+      let y = 0;
+      if (keys.has('a') || keys.has('ArrowLeft')) x -= 1;
+      if (keys.has('d') || keys.has('ArrowRight')) x += 1;
+      if (keys.has('w') || keys.has('ArrowUp')) y -= 1;
+      if (keys.has('s') || keys.has('ArrowDown')) y += 1;
+      if (x !== 0 && y !== 0) {
+        const m = Math.hypot(x, y);
+        x /= m;
+        y /= m;
+      }
+      return { x, y };
+    },
+    takeClick() {
+      const c = click;
+      click = null;
+      return c;
+    },
+    endFrame() {
+      pressed.clear();
+    },
   };
-
-  return state;
 }

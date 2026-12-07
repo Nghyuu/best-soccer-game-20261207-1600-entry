@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kampung Cup Final — 5-a-side soccer</title>
+<title>Alley Cup: 3v3 Street Soccer</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #0b1f14; height: 100%; }
-  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: sans-serif; }
-  #wrap { text-align: center; }
-  canvas { display: block; max-width: 96vw; max-height: 92vh; border: 3px solid #1d4d2b; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,0.6); background: #2f9e44; }
-  #hint { color: #b7e4c7; font-size: 13px; margin-top: 8px; }
+  html, body { margin: 0; padding: 0; background: #0b0f16; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #wrap { width: min(1280px, 100vw, calc((100vh - 30px) * 16 / 9)); }
+  canvas { display: block; width: 100%; height: auto; background: #101623; }
+  #help {
+    color: #9aa7b8; font: 13px system-ui, sans-serif; text-align: center;
+    padding: 8px 0 0; margin: 0;
+  }
+  #help b { color: #ffd23f; }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="game" width="1280" height="720"></canvas>
-  <div id="hint">WASD / arrows — move &nbsp;·&nbsp; SHIFT — sprint &nbsp;·&nbsp; SPACE (hold, release) — shoot &nbsp;·&nbsp; X or click — pass &nbsp;·&nbsp; P — pause &nbsp;·&nbsp; R — restart</div>
+  <p id="help"><b>Alley Cup: 3v3 Street Soccer</b> — WASD move · Shift sprint · Tab switch · Z pass · Space shoot · Click shoot · Enter kick off · R rematch · M mute</p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

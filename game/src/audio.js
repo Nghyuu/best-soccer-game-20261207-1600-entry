@@ -1,99 +1,100 @@
-// audio.js — every sound is synthesized with WebAudio. No audio files, no network.
-// One job: crowd ambience, whistles, kicks and the goal cheer.
+// Alley Cup — sound: everything synthesized with WebAudio, no audio files.
 export function createAudio() {
   let ctx = null;
   let crowdGain = null;
-  let crowdOn = false;
-  let cheerLevel = 0;   // 0 = murmur, 1 = full roar; the crowd reacts to goals
+  let muted = false;
 
   function ensure() {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    // Low crowd bed: filtered noise, always on once the match starts.
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 480;
+    filter.Q.value = 0.6;
+    crowdGain = ctx.createGain();
+    crowdGain.gain.value = 0.015;
+    noise.connect(filter).connect(crowdGain).connect(ctx.destination);
+    noise.start();
     return ctx;
   }
 
-  // Brown-noise loop through a low-pass filter: the crowd murmur bed.
-  function startCrowd() {
-    const c = ensure();
-    if (!c || crowdOn) return;
-    crowdOn = true;
-    const len = c.sampleRate * 2;
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.2;
-    }
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const filter = c.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    crowdGain = c.createGain();
-    crowdGain.gain.value = 0.05;
-    src.connect(filter).connect(crowdGain).connect(c.destination);
-    src.start();
-  }
-
-  function setCheer(level) {
-    cheerLevel = level;
-    if (crowdGain && ctx) {
-      crowdGain.gain.linearRampToValueAtTime(
-        0.05 + level * 0.22, ctx.currentTime + 0.4);
-    }
-  }
-
-  function blip(freq, dur, type, vol, when = 0) {
+  function tone(freq, dur, type, vol, slideTo) {
+    if (muted) return;
     const c = ensure();
     if (!c) return;
-    const t = c.currentTime + when;
-    const osc = c.createOscillator();
+    const o = c.createOscillator();
     const g = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g).connect(c.destination);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, c.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g).connect(c.destination);
+    o.start();
+    o.stop(c.currentTime + dur + 0.02);
+  }
+
+  function thud(vol) {
+    if (muted) return;
+    const c = ensure();
+    if (!c) return;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(45, c.currentTime + 0.12);
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.14);
+    o.connect(g).connect(c.destination);
+    o.start();
+    o.stop(c.currentTime + 0.16);
   }
 
   return {
-    unlock() { ensure(); startCrowd(); },
-    setCheer,
-    kick(power = 0.5) {
+    unlock() {
       const c = ensure();
-      if (!c) return;
-      const t = c.currentTime;
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(150, t);
-      osc.frequency.exponentialRampToValueAtTime(55, t + 0.09);
-      g.gain.setValueAtTime(0.25 + power * 0.35, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-      osc.connect(g).connect(c.destination);
-      osc.start(t);
-      osc.stop(t + 0.14);
+      if (c && c.state === 'suspended') c.resume();
     },
-    whistle(times = 1) {
-      for (let i = 0; i < times; i++) {
-        blip(2350, 0.28, 'square', 0.06, i * 0.38);
-        blip(2480, 0.28, 'sine', 0.05, i * 0.38);
-      }
+    kick(power) {
+      thud(0.25 + power * 0.0004);
+    },
+    bounce() {
+      thud(0.12);
+    },
+    pass() {
+      tone(520, 0.07, 'triangle', 0.12, 760);
+    },
+    whistle(long) {
+      tone(2350, long ? 0.7 : 0.25, 'square', 0.07);
+      setTimeout(() => tone(2350, long ? 0.7 : 0.25, 'square', 0.07), long ? 0 : 120);
     },
     goalCheer() {
-      setCheer(1);
-      blip(523, 0.5, 'triangle', 0.10);
-      blip(659, 0.5, 'triangle', 0.10, 0.08);
-      blip(784, 0.7, 'triangle', 0.12, 0.16);
-      setTimeout(() => setCheer(0.25), 2600);
+      if (muted) return;
+      const c = ensure();
+      if (!c || !crowdGain) return;
+      crowdGain.gain.setValueAtTime(0.09, c.currentTime);
+      crowdGain.gain.exponentialRampToValueAtTime(0.015, c.currentTime + 2.2);
+      tone(392, 0.5, 'sine', 0.1, 523);
+      tone(523, 0.6, 'sine', 0.1, 659);
+      tone(659, 0.8, 'sine', 0.1, 784);
     },
-    click() { blip(660, 0.06, 'sine', 0.08); },
+    toggleMute() {
+      muted = !muted;
+      if (crowdGain) crowdGain.gain.value = muted ? 0 : 0.015;
+      return muted;
+    },
+    get muted() {
+      return muted;
+    },
   };
 }
