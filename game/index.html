@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kampung Cup Final — 5-a-side soccer</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0b1f14; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: sans-serif; }
+  #wrap { text-align: center; }
+  canvas { display: block; max-width: 96vw; max-height: 92vh; border: 3px solid #1d4d2b; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,0.6); background: #2f9e44; }
+  #hint { color: #b7e4c7; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="hint">WASD / arrows — move &nbsp;·&nbsp; SHIFT — sprint &nbsp;·&nbsp; SPACE (hold, release) — shoot &nbsp;·&nbsp; X or click — pass &nbsp;·&nbsp; P — pause &nbsp;·&nbsp; R — restart</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
