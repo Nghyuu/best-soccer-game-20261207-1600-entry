@@ -2,25 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Spot-Kick Duel — Garuda FC vs Komodo United</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alley Cup: 3v3 Street Soccer</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #0b0f16; height: 100%; }
-  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #wrap { width: min(1280px, 100vw, calc((100vh - 30px) * 16 / 9)); }
-  canvas { display: block; width: 100%; height: auto; background: #101623; }
-  #help {
-    color: #9aa7b8; font: 13px system-ui, sans-serif; text-align: center;
-    padding: 8px 0 0; margin: 0;
+  html, body { margin: 0; padding: 0; background: #0c1f14; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas {
+    display: block;
+    width: min(100vw, 177.78vh);
+    height: min(100vh, 56.25vw);
+    background: #2f9e44;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+    cursor: crosshair;
   }
-  #help b { color: #ffd23f; }
 </style>
 </head>
 <body>
-<div id="wrap">
-  <canvas id="game" width="1280" height="720"></canvas>
-  <p id="help"><b>Alley Cup: 3v3 Street Soccer</b> — WASD move · Shift sprint · Tab switch · Z pass · Space shoot · Click shoot · Enter kick off · R rematch · M mute</p>
-</div>
-<script type="module" src="./src/main.js"></script>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="src/config.js"></script>
+<script src="src/rng.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/input.js"></script>
+<script src="src/state.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/render.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>
