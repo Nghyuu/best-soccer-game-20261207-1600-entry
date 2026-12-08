@@ -2,31 +2,34 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Spot-Kick Duel — Garuda FC vs Komodo United</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beach Volley Soccer — Sunset Bay Cup</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #0c1f14; height: 100%; }
-  body { display: flex; align-items: center; justify-content: center; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #123038;
+    min-height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+  }
   canvas {
     display: block;
-    width: min(100vw, 177.78vh);
-    height: min(100vh, 56.25vw);
-    background: #2f9e44;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+    width: 1280px;
+    height: 720px;
+    max-width: 100vw;
+    max-height: 100vh;
+    background: #e9c979;
     cursor: crosshair;
   }
 </style>
 </head>
 <body>
 <canvas id="game" width="1280" height="720"></canvas>
-<script src="src/config.js"></script>
-<script src="src/rng.js"></script>
-<script src="src/sound.js"></script>
-<script src="src/input.js"></script>
-<script src="src/state.js"></script>
-<script src="src/physics.js"></script>
-<script src="src/render.js"></script>
-<script src="src/shots.js"></script>
-<script src="src/main.js"></script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

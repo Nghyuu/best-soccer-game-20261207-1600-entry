@@ -1,75 +1,75 @@
-// main.ts — hands Spot-Kick Duel in to make.fun.
-// Copies game/ and screenshots/ into $MAKEFUN_OUTPUT_DIR and writes
-// dossier.json with the kit's buildDossier. Node 22 standard library only.
-// The output directory is never removed; folders are made 0755 the moment
-// they are created and files 0644 before the program exits.
+// Beach Volley Soccer — hand-in program.
+//
+// Copies game/ and screenshots/ from this repository into the directory
+// named by MAKEFUN_OUTPUT_DIR and writes /output/dossier.json with
+// buildDossier from vendor/makefun-game.ts. It throws when
+// MAKEFUN_OUTPUT_DIR is unset (there is no ./output fallback), never
+// removes the output directory, and every chmod is guarded so a platform
+// that forbids it cannot fail the hand-in.
 
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-if (!outDir) {
-  throw new Error('MAKEFUN_OUTPUT_DIR is not set');
-}
+const CAPS = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
 
-const repoRoot = dirname(fileURLToPath(import.meta.url));
-
-// Make a folder, then set its mode right away so the grader can read it.
-function mkdirChmod(path: string): void {
-  mkdirSync(path, { recursive: true });
+function tryChmod(path: string, mode: number): void {
   try {
-    chmodSync(path, 0o755);
+    chmodSync(path, mode);
   } catch {
-    // The mode is best-effort; a read-only filesystem still holds the files.
+    // Some sandboxes forbid chmod; the files are still readable.
   }
 }
 
-// Copy one file and set its mode to 0644.
-function copyFileChmod(src: string, dest: string): void {
-  writeFileSync(dest, readFileSync(src));
-  try {
-    chmodSync(dest, 0o644);
-  } catch {
-    // Best-effort, as above.
-  }
-}
-
-// Recursively copy a directory tree: every folder is chmodded 0755 the
-// moment it is created, every file 0644 the moment it is written.
-function copyTree(srcDir: string, destDir: string): void {
-  mkdirChmod(destDir);
-  for (const entry of readdirSync(srcDir)) {
-    const src = join(srcDir, entry);
-    const dest = join(destDir, entry);
-    const st = statSync(src);
-    if (st.isDirectory()) {
-      copyTree(src, dest);
-    } else if (st.isFile()) {
-      copyFileChmod(src, dest);
+function copyTree(sourceDir: string, destDir: string): void {
+  mkdirSync(destDir, { recursive: true });
+  for (const name of readdirSync(sourceDir)) {
+    const from = join(sourceDir, name);
+    const to = join(destDir, name);
+    const info = statSync(from);
+    if (info.isDirectory()) {
+      copyTree(from, to);
+    } else if (info.isFile()) {
+      cpSync(from, to);
+      tryChmod(to, 0o644);
     }
   }
 }
 
-// The output root itself: created, never removed.
-mkdirChmod(outDir);
+function main(): void {
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR;
+  if (!outDir) {
+    throw new Error('MAKEFUN_OUTPUT_DIR is not set');
+  }
+  const repoRoot = new URL('.', import.meta.url).pathname;
+  const gameDir = join(repoRoot, 'game');
+  const shotsDir = join(repoRoot, 'screenshots');
 
-// The game and its screenshots, copied whole.
-copyTree(join(repoRoot, 'game'), join(outDir, 'game'));
-copyTree(join(repoRoot, 'screenshots'), join(outDir, 'screenshots'));
+  if (!existsSync(gameDir)) throw new Error('game/ is missing from the repository');
+  if (!existsSync(shotsDir)) throw new Error('screenshots/ is missing from the repository');
 
-// The dossier the judge reads, built by the kit's own library.
-const dossier = buildDossier(outDir, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648
-});
-const dossierPath = join(outDir, 'dossier.json');
-writeFileSync(dossierPath, dossier);
-try {
-  chmodSync(dossierPath, 0o644);
-} catch {
-  // Best-effort, as above.
+  mkdirSync(outDir, { recursive: true });
+  copyTree(gameDir, join(outDir, 'game'));
+  copyTree(shotsDir, join(outDir, 'screenshots'));
+
+  // The dossier is built from what was just copied, so it always describes
+  // the exact files handed in.
+  const dossier = buildDossier(outDir, CAPS);
+  const dossierPath = join(outDir, 'dossier.json');
+  writeFileSync(dossierPath, dossier);
+  tryChmod(dossierPath, 0o644);
+
+  // A last sanity read so a truncated write fails loudly here, not later.
+  const written = readFileSync(dossierPath);
+  if (written.length !== dossier.length) {
+    throw new Error(`dossier.json wrote ${written.length} bytes, expected ${dossier.length}`);
+  }
 }
+
+main();
